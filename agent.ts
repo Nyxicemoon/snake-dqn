@@ -151,6 +151,10 @@ export class DQNAgent {
         this.memory.push(exp)
     }
 
+    get memorySize(): number {
+        return this.memory.length
+    }
+
     /**
      * 根据当前状态选择动作（ε-greedy 策略）
      *
@@ -187,9 +191,9 @@ export class DQNAgent {
      *  4. 用（状态→目标Q向量）作为训练数据，更新主网络
      *  5. 衰减 ε，并每 100 步同步一次目标网络
      */
-    async train(): Promise<void> {
+    async train(): Promise<number | null> {
         // 记忆不足一个 batch 时暂不训练，先让蛇多积累经验
-        if (this.memory.length < this.BATCH_SIZE) return
+        if (this.memory.length < this.BATCH_SIZE) return null
 
         // 从记忆中随机采样 BATCH_SIZE 条经历（有放回抽样）
         const batch = Array.from({ length: this.BATCH_SIZE }, () =>
@@ -231,7 +235,7 @@ export class DQNAgent {
         }
 
         // 用这批数据更新主网络的权重（epochs:1 表示只过一遍数据）
-        await this.model.fit(tf.tensor2d(xs), tf.tensor2d(ys), { epochs: 1, verbose: 0 })
+        const fitHistory = await this.model.fit(tf.tensor2d(xs), tf.tensor2d(ys), { epochs: 1, verbose: 0 })
 
         // 手动释放不再需要的张量，防止 GPU/内存泄漏
         tf.dispose([states, nextStates, curQs, nxtQs])
@@ -241,5 +245,7 @@ export class DQNAgent {
 
         // 每 100 步把主网络权重复制给目标网络，使目标网络跟上主网络的进度
         if (++this.syncCounter % 100 === 0) this.syncTarget()
+
+        return fitHistory.history['loss'][0] as number
     }
 }
