@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>Snake DQN Training</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0f0f1a; color: #e0e0e0; font-family: 'Courier New', monospace; }
+    #info-bar {
+      display: flex; gap: 2.5rem; padding: 0.8rem 2rem;
+      background: #16213e; border-bottom: 1px solid #2a2a4a; font-size: 0.95rem;
+    }
+    #info-bar span { opacity: 0.7; }
+    #info-bar b { color: #fff; font-size: 1.1rem; }
+    #status { margin-left: auto; }
+    #status.connected { color: #4ade80; }
+    #status.disconnected { color: #f87171; }
+    .charts {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 1rem; padding: 1rem 2rem;
+    }
+    .chart-box {
+      background: #16213e; border-radius: 8px;
+      padding: 1rem; border: 1px solid #2a2a4a;
+    }
+    canvas { max-height: 220px; width: 100% !important; }
+  </style>
+</head>
+<body>
+  <div id="info-bar">
+    <span>Episode: <b id="ep">—</b></span>
+    <span>Score: <b id="score">—</b></span>
+    <span>ε: <b id="eps">—</b></span>
+    <span>Memory: <b id="mem">—</b></span>
+    <span id="status" class="disconnected">⬤ Connecting...</span>
+  </div>
+  <div class="charts">
+    <div class="chart-box"><canvas id="scoreChart"></canvas></div>
+    <div class="chart-box"><canvas id="rewardChart"></canvas></div>
+    <div class="chart-box"><canvas id="epsilonChart"></canvas></div>
+    <div class="chart-box"><canvas id="lossChart"></canvas></div>
+    <div class="chart-box"><canvas id="memoryChart"></canvas></div>
+  </div>
+  <script>
+    Chart.defaults.color = '#aaa'
+    Chart.defaults.borderColor = '#2a2a4a'
+
+    function makeChart(id, label, color) {
+      return new Chart(document.getElementById(id), {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            label,
+            data: [],
+            borderColor: color,
+            backgroundColor: color + '22',
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.3,
+            fill: true,
+          }]
+        },
+        options: {
+          responsive: true,
+          animation: false,
+          plugins: { legend: { labels: { color: '#ccc' } } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, color: '#888' }, grid: { color: '#2a2a4a' } },
+            y: { ticks: { color: '#888' }, grid: { color: '#2a2a4a' } },
+          }
+        }
+      })
+    }
+
+    const charts = {
+      score:   makeChart('scoreChart',   'Score',        '#4ade80'),
+      reward:  makeChart('rewardChart',  'Total Reward', '#60a5fa'),
+      epsilon: makeChart('epsilonChart', 'Epsilon',      '#f472b6'),
+      loss:    makeChart('lossChart',    'Avg Loss',     '#fb923c'),
+      memory:  makeChart('memoryChart',  'Memory Size',  '#a78bfa'),
+    }
+
+    function addPoint(d) {
+      const ep = String(d.episode)
+      const series = [
+        ['score',   d.score],
+        ['reward',  d.totalReward],
+        ['epsilon', d.epsilon],
+        ['loss',    d.avgLoss],
+        ['memory',  d.memorySize],
+      ]
+      series.forEach(([key, val]) => {
+        const c = charts[key]
+        c.data.labels.push(ep)
+        c.data.datasets[0].data.push(val)
+        c.update('none')
+      })
+
+      document.getElementById('ep').textContent    = d.episode
+      document.getElementById('score').textContent = d.score
+      document.getElementById('eps').textContent   = d.epsilon.toFixed(3)
+      document.getElementById('mem').textContent   = d.memorySize
+    }
+
+    const statusEl = document.getElementById('status')
+
+    function connect() {
+      const ws = new WebSocket(`ws://${location.host}`)
+      ws.onopen = () => {
+        statusEl.textContent = '⬤ Connected'
+        statusEl.className = 'connected'
+      }
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data)
+        if (msg.type === 'history') msg.data.forEach(addPoint)
+        else if (msg.type === 'metrics') addPoint(msg.data)
+      }
+      ws.onclose = () => {
+        statusEl.textContent = '⬤ Disconnected — retrying in 3s'
+        statusEl.className = 'disconnected'
+        setTimeout(connect, 3000)
+      }
+    }
+
+    connect()
+  </script>
+</body>
+</html>
