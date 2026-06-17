@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "jest"
+    "test": "jest",
+    "smoke:persist": "tsx smoke-persist.ts"
   },
   "keywords": [],
   "author": "",

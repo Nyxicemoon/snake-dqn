@@ -143,6 +143,21 @@ export class DQNAgent {
     }
 
     /**
+     * 把训练好的主网络保存到磁盘（生成 dir/model.json + weights.bin）
+     * 使用 tfjs-node 的 file:// IO，便于 play.ts 之后加载。
+     */
+    async saveModel(dir: string): Promise<void> {
+        await this.model.save(`file://${dir}`)
+    }
+
+    /**
+     * 从磁盘加载已保存的主网络（推理用，无需重新 compile）
+     */
+    async loadModel(dir: string): Promise<void> {
+        this.model = await tf.loadLayersModel(`file://${dir}/model.json`) as tf.Sequential
+    }
+
+    /**
      * 存储经历到记忆缓冲区
      * 如果缓冲区已满，先删除最旧的一条（shift），再把新经历追加到末尾（push）。
      */
