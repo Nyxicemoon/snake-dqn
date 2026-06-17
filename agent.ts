@@ -12,7 +12,7 @@
  *  5. 重复以上步骤，蛇逐渐学会更好的策略
  */
 
-import * as tf from '@tensorflow/tfjs'
+import * as tf from '@tensorflow/tfjs-node'
 
 /**
  * 一条"经历"的数据结构
@@ -140,6 +140,21 @@ export class DQNAgent {
      */
     syncTarget(): void {
         this.targetModel.setWeights(this.model.getWeights())
+    }
+
+    /**
+     * 把训练好的主网络保存到磁盘（生成 dir/model.json + weights.bin）
+     * 使用 tfjs-node 的 file:// IO，便于 play.ts 之后加载。
+     */
+    async saveModel(dir: string): Promise<void> {
+        await this.model.save(`file://${dir}`)
+    }
+
+    /**
+     * 从磁盘加载已保存的主网络（推理用，无需重新 compile）
+     */
+    async loadModel(dir: string): Promise<void> {
+        this.model = await tf.loadLayersModel(`file://${dir}/model.json`) as tf.Sequential
     }
 
     /**
