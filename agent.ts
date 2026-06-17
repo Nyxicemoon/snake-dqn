@@ -12,7 +12,7 @@
  *  5. 重复以上步骤，蛇逐渐学会更好的策略
  */
 
-import * as tf from '@tensorflow/tfjs'
+import * as tf from '@tensorflow/tfjs-node'
 
 /**
  * 一条"经历"的数据结构

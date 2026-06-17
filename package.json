@@ -12,6 +12,7 @@
   "type": "commonjs",
   "dependencies": {
     "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-node": "^4.22.0",
     "express": "^5.2.1",
     "tsx": "^4.21.0",
     "typescript": "^6.0.3",
