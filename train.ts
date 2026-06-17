@@ -5,6 +5,8 @@ import { startVizServer, pushMetrics } from './viz-server'
 
 const EPISODES = 1000
 const MAX_STEPS = 2000
+const SAVE_EVERY = 50           // 每 50 局保存一次模型到 ./model
+const MODEL_DIR = './model'
 
 async function train() {
     const game = new SnakeGame()
@@ -61,7 +63,15 @@ async function train() {
             `ε: ${agent.epsilon.toFixed(3)} | ` +
             `Loss: ${avgLoss.toFixed(4)}`
         )
+
+        if ((ep + 1) % SAVE_EVERY === 0) {
+            await agent.saveModel(MODEL_DIR)
+            console.log(`  ↳ 模型已保存到 ${MODEL_DIR}/`)
+        }
     }
+
+    await agent.saveModel(MODEL_DIR)
+    console.log(`训练结束，最终模型已保存到 ${MODEL_DIR}/`)
 }
 
 train()
