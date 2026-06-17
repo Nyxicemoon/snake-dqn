@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>Snake DQN — Auto Play</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f0f1a; color: #e0e0e0; font-family: 'Courier New', monospace;
+      display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 1.5rem;
+    }
+    #info-bar { display: flex; gap: 2rem; font-size: 1rem; }
+    #info-bar b { color: #fff; }
+    #status.connected { color: #4ade80; }
+    #status.disconnected { color: #f87171; }
+    canvas { background: #16213e; border: 1px solid #2a2a4a; border-radius: 8px; }
+    #controls { display: flex; gap: 1.5rem; align-items: center; }
+    button {
+      background: #2a2a4a; color: #e0e0e0; border: none; padding: 0.5rem 1.2rem;
+      border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 0.95rem;
+    }
+    button:hover { background: #3a3a5a; }
+    label { display: flex; gap: 0.6rem; align-items: center; }
+  </style>
+</head>
+<body>
+  <div id="info-bar">
+    <span>Score: <b id="score">0</b></span>
+    <span>Games: <b id="games">0</b></span>
+    <span>Status: <b id="alive">—</b></span>
+    <span id="status" class="disconnected">⬤ Connecting...</span>
+  </div>
+  <canvas id="board" width="480" height="480"></canvas>
+  <div id="controls">
+    <button id="pauseBtn">⏸ Pause</button>
+    <label>Speed: <input id="speed" type="range" min="20" max="500" value="100"> <b id="speedVal">100ms</b></label>
+  </div>
+  <script>
+    const GRID = 20, CELL = 24
+    const canvas = document.getElementById('board')
+    const ctx = canvas.getContext('2d')
+
+    function draw(frame) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.strokeStyle = '#1e2a4a'
+      for (let i = 0; i <= GRID; i++) {
+        ctx.beginPath(); ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, GRID * CELL); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(0, i * CELL); ctx.lineTo(GRID * CELL, i * CELL); ctx.stroke()
+      }
+      ctx.fillStyle = '#f87171'
+      ctx.fillRect(frame.food.x * CELL + 2, frame.food.y * CELL + 2, CELL - 4, CELL - 4)
+      frame.snake.forEach((s, i) => {
+        ctx.fillStyle = i === 0 ? '#4ade80' : '#22a85a'
+        ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2)
+      })
+    }
+
+    function update(frame) {
+      draw(frame)
+      document.getElementById('score').textContent = frame.score
+      document.getElementById('games').textContent = frame.games
+      document.getElementById('alive').textContent = frame.alive ? 'Alive' : 'Dead'
+    }
+
+    const statusEl = document.getElementById('status')
+    let ws
+
+    function send(obj) {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj))
+    }
+
+    let paused = false
+    const pauseBtn = document.getElementById('pauseBtn')
+    pauseBtn.onclick = () => {
+      paused = !paused
+      send({ type: 'control', action: paused ? 'pause' : 'resume' })
+      pauseBtn.textContent = paused ? '▶ Resume' : '⏸ Pause'
+    }
+
+    const speed = document.getElementById('speed')
+    const speedVal = document.getElementById('speedVal')
+    speed.oninput = () => {
+      speedVal.textContent = speed.value + 'ms'
+      send({ type: 'control', action: 'speed', value: Number(speed.value) })
+    }
+
+    function syncControls(state) {
+      paused = state.paused
+      pauseBtn.textContent = paused ? '▶ Resume' : '⏸ Pause'
+      speed.value = state.speedMs
+      speedVal.textContent = state.speedMs + 'ms'
+    }
+
+    function connect() {
+      ws = new WebSocket(`ws://${location.host}`)
+      ws.onopen = () => {
+        statusEl.textContent = '⬤ Connected'
+        statusEl.className = 'connected'
+      }
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data)
+        if (msg.type === 'frame') update(msg.data)
+        else if (msg.type === 'control') syncControls(msg.data)
+      }
+      ws.onclose = () => {
+        statusEl.textContent = '⬤ Disconnected — retrying in 3s'
+        statusEl.className = 'disconnected'
+        setTimeout(connect, 3000)
+      }
+    }
+
+    connect()
+  </script>
+</body>
+</html>
